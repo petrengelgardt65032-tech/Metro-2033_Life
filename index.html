@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ВДНХ: Дозорщик</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #1a1a1a;
+            font-family: 'Courier New', monospace;
+            color: #e0e0e0;
+            touch-action: manipulation;
+        }
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(to bottom, #2a2a2a, #1a1a1a);
+            padding: 20px;
+        }
+        .pixel-canvas {
+            background: #0a0a0a;
+            border: 2px solid #555;
+            image-rendering: pixelated;
+            max-width: 95vw;
+            max-height: 70vh;
+        }
+        .game-text {
+            width: 90%;
+            max-width: 600px;
+            margin: 15px 0;
+            text-align: justify;
+            line-height: 1.5;
+            font-size: 16px;
+            background: rgba(30, 30, 30, 0.8);
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 3px solid #4CAF50;
+        }
+        .choices {
+            width: 90%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .choice-btn {
+            background: #333;
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+            padding: 12px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+        }
+        .choice-btn:hover {
+            background: #444;
+            transform: scale(1.02);
+        }
+        .status-bar {
+            width: 90%;
+            max-width: 600px;
+            display: flex;
+            justify-content: space-between;
+            background: rgba(20, 20, 20, 0.9);
+            padding: 8px 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+        }
+        .pixel-character {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            background: #4CAF50;
+            margin: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="status-bar">
+            <div>Репутация: <span id="reputation">0</span></div>
+            <div>День: <span id="day">1</span></div>
+        </div>
+        
+        <canvas id="gameCanvas" class="pixel-canvas" width="320" height="200"></canvas>
+        
+        <div class="game-text" id="storyText">
+            Приветствую, Саша. Ты просыпаешься в казарме станции ВДНХ. За окном — вечный полумрак метро. Артём ушёл в тоннели три дня назад, и ходят слухи, что его видели у станции "Алексеевская". Сегодня тебе предстоит выбрать, на какой работе ты проведёшь день...
+        </div>
+        
+        <div class="choices" id="choices">
+            <button class="choice-btn" onclick="chooseWork('plantations')">Работать на грибных плантациях</button>
+            <button class="choice-btn" onclick="chooseWork('pigsty')">Работать в свинарнике</button>
+            <button class="choice-btn" onclick="chooseWork('tea')">Работать на чайной фабрике</button>
+        </div>
+    </div>
+
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+        // Базовая инициализация Telegram
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.MainButton.textColor = '#FFFFFF';
+        tg.MainButton.color = '#4CAF50';
+        
+        // Игровое состояние
+        const gameState = {
+            day: 1,
+            reputation: 0,
+            currentPhase: 'work', // work, patrol, event
+            gender: null
+        };
+        
+        // Выбор пола в начале
+        function startGame() {
+            document.getElementById('storyText').innerHTML = 
+                'Прежде чем начать, Саша... Кто ты? Мужчина или женщина? Это повлияет на то, как к тебе будут относиться на станции.';
+            
+            document.getElementById('choices').innerHTML = 
+                <button class="choice-btn" onclick="setGender('male')">Мужчина</button>
+                <button class="choice-btn" onclick="setGender('female')">Женщина</button>
+            ;
+        }
+        
+        function setGender(gender) {
+            gameState.gender = gender;
+            startWorkPhase();
+        }
+        
+        function startWorkPhase() {
+            gameState.currentPhase = 'work';
+            document.getElementById('day').textContent = gameState.day;
+            document.getElementById('reputation').textContent = gameState.reputation;
+            
+            let workText = '';
+            if (gameState.gender === 'male') {
+                workText = День ${gameState.day}. Саша, ты проснулся в казарме ВДНХ. Артём пропал три дня назад, станция взволнована. Сегодня тебе нужно выбрать работу...;
+            } else {
+                workText = День ${gameState.day}. Саша, ты проснулась в казарме ВДНХ. После исчезновения Артёма многие девушки получают больше уважения за смелость. Какую работу выберешь сегодня?;
+            }
+            
+            document.getElementById('storyText').innerHTML = workText;
+            document.getElementById('choices').innerHTML = 
+                <button class="choice-btn" onclick="chooseWork('plantations')">Грибные плантации (+1 репутация)</button>
+                <button class="choice-btn" onclick="chooseWork('pigsty')">Свинарник (+0 репутации)</button>
+                <button class="choice-btn" onclick="chooseWork('tea')">Чайная фабрика (+2 репутации)</button>
+            ;
+        }
+        
+        function chooseWork(workType) {
+            let workText = '';
+            let repChange = 0;
+            
+            switch(workType) {
+                case 'plantations':
+                    repChange = 1;
+                    workText = 'Ты целый день собирал грибы в темноте. Это тяжело, но все уважают тех, кто кормит станцию.';
+                    break;
+                case 'pigsty':
+                    repChange = 0;
+                    workText = 'Работа в свинарнике грязная и неблагодарная. Никто не хвалит, но и не ругает.';
+                    break;
+                case 'tea':
+                    repChange = 2;
+                    workText = 'Чайная фабрика — престижное место. Ты готовил целебный грибной чай для раненых. Старшина заметил твою старательность.';
+                    break;
+            }
+            
+            gameState.reputation += repChange;
+            document.getElementById('reputation').textContent = gameState.reputation;
+            
+            document.getElementById('storyText').innerHTML = ${workText}<br><br>Вечер. Пришло время идти в дозор. Собирайся, опасности в тоннелях ждут каждого...;
+            
+            document.getElementById('choices').innerHTML = 
+                <button class="choice-btn" onclick="startPatrol()">Идти в дозор</button>
+            ;
+        }
+        
+        function startPatrol() {
+            gameState.currentPhase = 'patrol';
+            
+            // Случайное событие в дозоре
+            const events = [
+                {
+                    text: 'Ты сидишь у костра с другими дозорными. В тоннеле слышны странные звуки — будто кто-то ползёт по стенам. Один из новичков дрожит от страха.',      
+                    choices: [
+                        {text: 'Успокоить новичка', effect: () => { gameState.reputation += 1; return 'Новичок благодарен тебе. Твой авторитет растёт.'; }},
+                        {text: 'Проигнорировать', effect: () => { return 'Ты молча смотришь в огонь. Новичок сам справится.'; }},
+                        {text: 'Пойти проверить', effect: () => { gameState.reputation -= 2; return 'Это были обычные крысы, но ты напугал всех своим безрассудством.'; }}
+                    ]
+                },
+                {
+                    text: 'Вдали виднеется фигура. Это не мутант... Человек в плаще подходит к вашему костру. Он торговец с "Сокола".',
+                    choices: [
+                        {text: 'Заплатить за информацию об Артёме', effect: () => { gameState.reputation -= 1; return 'Торговец шепчет: "Видел парня с ружьём у "Рижской". Говорит, ищет что-то важное..."'; }},
+                        {text: 'Купить патроны', effect: () => { gameState.reputation += 0; return 'Ты приобрёл 3 патрона. Пусть будут на всякий случай.'; }},
+                        {text: 'Отказаться от общения', effect: () => { return 'Торговец уходит, бросив на тебя недовольный взгляд.'; }}
+                    ]
+                },
+                {
+                    text: 'На стене тоннеля ты замечаешь свежие царапины. "Чёрные" были здесь совсем недавно. Нужно предупредить станцию.',
+                    choices: [
+                        {text: 'Бежать на станцию с предупреждением', effect: () => { gameState.reputation += 3; return 'Твоя быстрота спасла многих. Старшина хвалит тебя перед всеми.'; }},
+                        {text: 'Остаться на посту', effect: () => { gameState.reputation += 1; return 'Ты проявил дисциплину. Дозор важнее, станция охраняется.'; }},
+                        {text: 'Пойти по следу', effect: () => { gameState.reputation -= 3; return 'Ты пропал на два дня. "Чёрные" едва не схватили тебя. Станция в ярости за твоё безрассудство.'; }}
+                    ]
+                }
+            ];
+            
+            const randomEvent = events[Math.floor(Math.random() * events.length)];
+            document.getElementById('storyText').innerHTML = ДОЗОР, ДЕНЬ ${gameState.day}<br>${randomEvent.text};
+            
+            let choicesHTML = '';
+            randomEvent.choices.forEach((choice, index) => {
+                choicesHTML += <button class="choice-btn" onclick="handlePatrolChoice(${index}, ${JSON.stringify(randomEvent.choices)})">${choice.text}</button>;
+            });
+            
+            document.getElementById('choices').innerHTML = choicesHTML;
+        }
+        
+        function handlePatrolChoice(choiceIndex, choices) {
+            const choice = choices[choiceIndex];
+            const resultText = choice.effect();
+            
+            gameState.day++;
+            document.getElementById('day').textContent = gameState.day;
+            
+            document.getElementById('storyText').innerHTML = ${resultText}<br><br>Новый день на станции ВДНХ начинается. Отдохни и выбери работу.;
+            document.getElementById('choices').innerHTML = 
+                <button class="choice-btn" onclick="startWorkPhase()">Продолжить</button>
+            ;
+        }
+        
+        // Запуск игры при загрузке
+        window.onload = function() {
+            // Рисуем простой pixel art станции
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Фон станции
+            ctx.fillStyle = '#2a2a2a';
+            ctx.fillRect(0, 0, 320, 200);
+            
+            // Кирпичная стена
+            ctx.fillStyle = '#5a3a2a';
+            for(let y = 0; y < 200; y += 16) {
+                for(let x = 0; x < 320; x += 16) {
+                    ctx.fillRect(x, y, 16, 16);
+                    ctx.fillStyle = (x + y) % 32 === 0 ? '#6a4a3a' : '#5a3a2a';
+                }
+            }
+            
+            // Фонарь
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(280, 50, 20, 30);
+            ctx.fillStyle = '#FFA500';
+            ctx.fillRect(285, 55, 10, 20);
+            
+            // Персонаж (Саша)
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(50, 150, 16, 16);
+            ctx.fillStyle = '#2196F3';
+            ctx.fillRect(54, 154, 4, 4); // глаз
+            
+            // Табличка "ВДНХ"
+            ctx.fillStyle = '#888';
+            ctx.fillRect(100, 80, 120, 30);
+            ctx.fillStyle = '#000';
+            ctx.font = '16px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('ВДНХ', 160, 100);
+            
+            // Начать игру
+            setTimeout(startGame, 1000);
+        };
+    </script>
+</body>
+</html>
